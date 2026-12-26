@@ -115,11 +115,10 @@ async def chat(
             await run_in_threadpool(_save, context.conversation_id, state)
             yield _sse({"type": "done"})
         except Exception:
-            # The stream has begun, so failures must be reported inside it. Nothing half-finished is saved.
             logger.exception("Chat turn failed")
-            await run_in_threadpool(
-                _save, context.conversation_id, ChatState(context.messages, None, context.order_starts_at)
-            )
+            # Keep the user's words: they may hold an allergy or a limit that must still apply on the next try.
+            said = [*context.messages, {"role": "user", "content": body.message}]
+            await run_in_threadpool(_save, context.conversation_id, ChatState(said, None, context.order_starts_at))
             yield _sse({"type": "error", "message": "Genie hit a problem reaching the model. Please try again."})
 
     return StreamingResponse(

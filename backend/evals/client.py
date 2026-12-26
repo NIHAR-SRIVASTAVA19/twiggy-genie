@@ -15,6 +15,7 @@ class Reply:
     tools: list[dict[str, Any]] = field(default_factory=list)
     preview: dict[str, Any] | None = None
     seconds: float = 0.0
+    model_calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
     error: str | None = None
@@ -64,6 +65,7 @@ class GenieSession:
             case "preview":
                 reply.preview = event["preview"]
             case "usage":
+                reply.model_calls = event["model_calls"]
                 reply.input_tokens, reply.output_tokens = event["input_tokens"], event["output_tokens"]
             case "error":
                 reply.error = event["message"]

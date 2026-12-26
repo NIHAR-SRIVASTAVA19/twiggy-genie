@@ -107,5 +107,5 @@ def get_model() -> ChatModel | None:
     key = settings.llm_api_key.get_secret_value()
     if not key or not settings.llm_model:
         return None
-    client = AsyncOpenAI(base_url=settings.llm_base_url, api_key=key, max_retries=4, timeout=60)
+    client = AsyncOpenAI(base_url=settings.llm_base_url, api_key=key, max_retries=6, timeout=60)
     return OpenAICompatibleModel(client, settings.llm_model)

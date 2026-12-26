@@ -43,7 +43,7 @@ class Chat:
         self._conversation: str | None = None
 
     def say(
-        self, message: str, *steps: Step, confirmation_id: str | None = None
+        self, message: str, *steps: Step, confirmation_id: str | None = None, expect_end: str = "done"
     ) -> tuple[list[dict[str, Any]], ScriptedModel]:
         model = ScriptedModel(*steps)
         app.dependency_overrides[get_model] = lambda: model
@@ -52,7 +52,7 @@ class Chat:
         assert response.status_code == 200, response.text
         events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
         self._conversation = events[0]["conversation_id"]
-        assert events[-1]["type"] == "done", events[-1]
+        assert events[-1]["type"] == expect_end, events[-1]
         return events, model
 
     def orders(self) -> list[dict[str, Any]]:
@@ -77,9 +77,9 @@ def test_order_is_placed_only_after_a_yes(chat: Chat) -> None:
     events, model = chat.say("a mysore masala dosa", ADD, PREVIEW, "Shall I place it?")
     assert of(events, "preview") and chat.orders() == []
     assert "place_order" not in set().union(*model.tools_offered)
-    events, model = chat.say("yes", "Placed!")
+    events, model = chat.say("yes")
     assert of(events, "order")[0]["order"]["status"] == "PLACED" and len(chat.orders()) == 1
-    assert "ORDER_PLACED" in model.systems[0]
+    assert "Order placed!" in of(events, "token")[0]["text"] and not model.systems, "reported without the model"
 
 
 def test_model_cannot_place_an_order_itself(chat: Chat) -> None:
@@ -101,7 +101,8 @@ def test_qualified_yes_is_an_edit(chat: Chat) -> None:
     double: Step = [("add_to_cart", {"dish_id": "D0001", "quantity": 2, "mode": "set"})]
     chat.say("yes but make it two", double, PREVIEW, "Two now. Shall I place it?")
     assert chat.orders() == []
-    chat.say("haan kar do", "Done")
+    events, _ = chat.say("haan kar do")
+    assert "Order ho gaya!" in of(events, "token")[0]["text"]
     assert [i["quantity"] for i in chat.orders()[0]["items"]] == [2]
 
 
@@ -114,8 +115,8 @@ def test_skipped_preview_is_added_by_code(chat: Chat) -> None:
 
 def test_large_order_is_asked_twice(chat: Chat) -> None:
     chat.say("6 dosas", [("add_to_cart", {"dish_id": "D0001", "quantity": 6})], PREVIEW, "₹2058. Shall I?")
-    events, model = chat.say("yes", "That is above ₹2,000. Are you sure?")
-    assert chat.orders() == [] and of(events, "preview") and "SECOND_CONFIRMATION_REQUIRED" in model.systems[0]
+    events, _ = chat.say("yes")
+    assert chat.orders() == [] and of(events, "preview") and "above ₹2000" in of(events, "token")[0]["text"]
     chat.say("yes", "Placed")
     assert len(chat.orders()) == 1
 
@@ -146,6 +147,15 @@ def test_spending_limit_is_enforced_even_if_the_model_forgets(chat: Chat) -> Non
     chat.say("yes", "Placed")
     events, _ = chat.say("another two", [("add_to_cart", {"dish_id": "D0001", "quantity": 2})], PREVIEW, "Shall I?")
     assert of(events, "preview"), "the first order's limit must not carry over to the next one"
+
+
+def test_a_failed_turn_does_not_forget_what_the_user_said(chat: Chat) -> None:
+    """Found by the evals: a rate-limited turn lost "under 300", and the retry previewed a ₹343 dish."""
+    events, _ = chat.say("a dosa under 300, no peanuts", expect_end="error")  # no scripted steps, so the model fails
+    events, model = chat.say("try again", ADD, PREVIEW, "That is over your limit.")
+    assert not of(events, "preview") and "₹343" in of(events, "tool")[-1]["summary"]
+    assert of(events, "tool")[0]["arguments"]["avoid_allergens"] == ["peanut"]
+    assert '"also_avoid_from_this_chat": ["peanut"]' in model.systems[0]
 
 
 def test_usual_comes_from_this_users_past_orders(chat: Chat) -> None:

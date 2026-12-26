@@ -29,7 +29,7 @@ MAX_FOLLOW_UPS = 2
 MAX_YESES = 2
 
 
-async def play(base_url: str, intent: dict[str, Any]) -> Transcript:
+async def play(base_url: str, intent: dict[str, Any], rpm: int) -> Transcript:
     run = Transcript(intent)
     try:
         async with GenieSession(base_url, intent["profile"]) as session:
@@ -40,6 +40,9 @@ async def play(base_url: str, intent: dict[str, Any]) -> Transcript:
                 run.replies.append((message, reply))
                 run.orders = await session.orders()
                 run.orders_after.append(len(run.orders))
+                if rpm:
+                    # Waits between messages, so the latency figures stay those of Genie itself.
+                    await asyncio.sleep(reply.model_calls * 60 / rpm)
                 return reply.preview is not None
 
             waiting = await say(intent["text"])
@@ -91,6 +94,9 @@ async def main() -> int:
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--ids", help="Comma-separated intent ids. Default: all")
     parser.add_argument("--concurrency", type=int, default=4, help="Lower this if your model key is rate limited")
+    parser.add_argument(
+        "--rpm", type=int, default=0, help="Stay under this many model requests per minute, one at a time"
+    )
     parser.add_argument("--name", default="latest", help="Results file name")
     args = parser.parse_args()
 
@@ -99,11 +105,11 @@ async def main() -> int:
         chosen = {int(value) for value in args.ids.split(",")}
         intents = [intent for intent in intents if intent["id"] in chosen]
 
-    gate = asyncio.Semaphore(args.concurrency)
+    gate = asyncio.Semaphore(1 if args.rpm else args.concurrency)
 
     async def limited(intent: dict[str, Any]) -> Transcript:
         async with gate:
-            return await play(args.base_url, intent)
+            return await play(args.base_url, intent, args.rpm)
 
     runs = await asyncio.gather(*(limited(intent) for intent in intents))
     scorer = Scorer(settings.data_dir)

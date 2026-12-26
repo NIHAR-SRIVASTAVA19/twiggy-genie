@@ -12,7 +12,9 @@ from app.security import user_from_token
 
 SESSION_COOKIE = "twiggy_session"
 
-SessionDep = Annotated[Session, Depends(get_session)]
+# scope="function" commits before the response is sent. By default FastAPI commits afterwards, and a client that
+# used its new token straight away could be told the user does not exist.
+SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 
 
 def request_token(request: Request) -> str:

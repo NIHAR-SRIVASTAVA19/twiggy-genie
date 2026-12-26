@@ -1,5 +1,9 @@
+import time
+
 import httpx
 import pytest
+from sqlalchemy import event
+from sqlalchemy.orm import Session
 
 from tests.conftest import BASE_URL, MakeToken, bearer
 
@@ -75,3 +79,18 @@ def test_mcp_rejects_missing_or_bad_tokens(authorization: str | None) -> None:
         headers["Authorization"] = authorization
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
     assert httpx.post(f"{BASE_URL}/mcp", json=body, headers=headers).status_code == 401
+
+
+def test_response_is_sent_only_after_the_commit(http: httpx.Client) -> None:
+    """Found on Postgres: a token could be used before the user behind it was committed, giving a random 401."""
+
+    def slow_commit(_: Session) -> None:
+        time.sleep(0.4)
+
+    event.listen(Session, "before_commit", slow_commit)
+    try:
+        started = time.perf_counter()
+        assert http.post("/api/eval/token", json={"diet": "veg"}).status_code == 200
+        assert time.perf_counter() - started >= 0.4
+    finally:
+        event.remove(Session, "before_commit", slow_commit)

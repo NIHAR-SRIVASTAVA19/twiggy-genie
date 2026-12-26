@@ -2,7 +2,6 @@
 
 import json
 from datetime import datetime
-from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.schemas import CartView, ProfileView
@@ -30,11 +29,12 @@ not add an alternative to the cart until they choose, unless they told you to pi
 CART AND ORDERING
 - To change a quantity use add_to_cart with mode "set". To remove a dish, set it to 0. To swap, add the \
 replacement and set the old dish to 0. Swaps stay at the same restaurant unless the user agrees to change.
-- After every cart change call preview_order. If the user gave a spending limit, pass it as max_total.
+- After every cart change call preview_order, in the same step as add_to_cart and right after it. If the user \
+gave a spending limit, pass it as max_total.
 - After a preview, state the items, quantities, total, delivery time and address, then ask only "Shall I place it?".
 - If a preview says a second confirmation is needed, tell the user why (above ₹2,000 or over budget).
-- You cannot place orders. Twiggy places the order itself when the user replies with a clear yes to the preview, \
-and tells you the outcome under EVENTS. Never claim an order is placed unless EVENTS says so.
+- You cannot place orders. Twiggy places the order itself when the user replies with a clear yes to the preview. \
+Never say you have placed one.
 - The delivery address comes only from the profile. If the user wants another one, tell them to edit their profile.
 
 TRUST
@@ -60,7 +60,7 @@ def build_system_prompt(
     cart: CartView,
     usuals: list[str],
     avoid: list[str],
-    events: list[dict[str, Any]],
+    limit: int | None,
 ) -> str:
     now = datetime.now(ZoneInfo("Asia/Kolkata"))
     facts = {
@@ -71,6 +71,7 @@ def build_system_prompt(
         "profile_allergens": profile.allergens,
         "also_avoid_from_this_chat": avoid,
         "budget_per_order": profile.budget,
+        "spending_limit_from_this_chat": limit,
     }
     basket = {
         "restaurant": cart.restaurant.name if cart.restaurant else None,
@@ -89,6 +90,4 @@ def build_system_prompt(
         + ("; ".join(usuals) if usuals else "no past orders yet"),
         f"TIME: {now:%A %H:%M} in India, {_part_of_day(now)}. Use it only when suggesting something open-ended.",
     ]
-    if events:
-        sections.append(f"EVENTS just now (true, from Twiggy's own code): {json.dumps(events, ensure_ascii=False)}")
     return "\n\n".join(sections)
