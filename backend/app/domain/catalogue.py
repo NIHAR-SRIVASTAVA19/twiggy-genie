@@ -29,6 +29,13 @@ MAX_ALTERNATIVES = 3
 # Words that describe a wish rather than name a dish. Spice and diet have their own filters.
 _STOPWORDS = frozenset(
     [
+        "kuch",
+        "teekha",
+        "tikha",
+        "halka",
+        "jaldi",
+        "khana",
+        "accha",
         "a",
         "an",
         "the",
@@ -69,7 +76,17 @@ _STOPWORDS = frozenset(
         "restaurant",
     ]
 )
-_QUERY_SYNONYMS = {"sweet": "dessert", "seafoods": "seafood", "noodle": "noodles", "chilly": "chilli"}
+_QUERY_SYNONYMS = {
+    "meetha": "dessert",
+    "mithai": "dessert",
+    "anda": "egg",
+    "murgh": "chicken",
+    "chawal": "rice",
+    "sweet": "dessert",
+    "seafoods": "seafood",
+    "noodle": "noodles",
+    "chilly": "chilli",
+}
 
 
 @dataclass(frozen=True)

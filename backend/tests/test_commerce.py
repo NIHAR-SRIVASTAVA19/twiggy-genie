@@ -55,6 +55,12 @@ def test_query_matches_dish_names(http: httpx.Client, make_token: MakeToken, que
     assert found and all(word in dish["name"] for dish in found)
 
 
+def test_hindi_wish_words_are_not_mistaken_for_dishes(http: httpx.Client, make_token: MakeToken) -> None:
+    token = make_token(city="Pune")
+    assert search(http, token, query="kuch teekha", min_spice=3)["total_matching_dishes"] > 0
+    assert {r["cuisine"] for r in search(http, token, query="meetha")["restaurants"]} == {"Desserts"}
+
+
 def test_dish_query_never_matches_on_restaurant_name_alone(http: httpx.Client, make_token: MakeToken) -> None:
     # Hyderabad has "Biryani Corner 118", a Healthy place that sells Grilled Chicken Bowls.
     found = dishes_of(search(http, make_token(city="Hyderabad"), query="chicken biryani", limit=20))
