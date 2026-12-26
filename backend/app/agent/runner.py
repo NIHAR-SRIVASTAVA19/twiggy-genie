@@ -168,8 +168,12 @@ async def run_turn(turn: Turn, message: str, confirm_id: str | None = None) -> A
                 if avoid and call.name in AVOID_AWARE_TOOLS:
                     stated = arguments.get("avoid_allergens")
                     arguments["avoid_allergens"] = sorted({*(stated if isinstance(stated, list) else []), *avoid})
-                if limit is not None and call.name == "preview_order":
-                    arguments["max_total"] = limit
+                if call.name == "preview_order":
+                    if limit is not None:
+                        arguments["max_total"] = limit
+                    elif arguments.get("max_total") == turn.profile.budget:
+                        # The profile budget asks for a second yes. It is not a hard limit unless the user says so.
+                        arguments.pop("max_total", None)
                 results: list[ToolResult] = []
                 async for event in _run_tool(turn, call.id, call.name, arguments, results):
                     yield event

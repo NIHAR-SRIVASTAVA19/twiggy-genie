@@ -64,8 +64,28 @@ Cursor, in `mcp.json`:
 
 ## Evals
 
-<!-- EVAL_RESULTS -->
-_Not run yet._
+All 40 sample intents, run on 27 December 2026 with `gemini-3.5-flash-lite` against a local server:
+
+| Measure | Result |
+| --- | --- |
+| Task success | 40 of 40 |
+| Constraint violations | 0 |
+| Average tool calls per task | 4.0 |
+| Latency per reply | 2.1 s median, 7.7 s at the 95th percentile |
+| Cost | $0.0054 per task, $0.21 for the run |
+
+This is one run, with a scripted user. The scorer checks that Genie kept to the constraints and either ordered or said
+honestly why it could not. It does not judge taste. Full transcripts are in
+[`run-2-all-intents.json`](docs/evals/run-2-all-intents.json).
+
+**What the first run taught us.** An earlier run of 13 intents scored 10 of 13
+([transcripts](docs/evals/run-1-thirteen-intents.json)). The three failures were the scorer's: Genie had correctly said
+a dish was unavailable, in words the scorer did not recognise, so we widened it. Reading the transcripts showed two
+real faults that the score had missed:
+
+- Genie often answered English messages in Hinglish. The reply language is now chosen in code.
+- It added filters nobody asked for, such as turning "light jain lunch" into a search for soup. The prompt now forbids
+  inventing a dish, cuisine or spice level. It still sometimes assumes mild food for jain requests.
 
 ```bash
 cd backend

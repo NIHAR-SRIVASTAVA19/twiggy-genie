@@ -149,6 +149,24 @@ def test_spending_limit_is_enforced_even_if_the_model_forgets(chat: Chat) -> Non
     assert of(events, "preview"), "the first order's limit must not carry over to the next one"
 
 
+def test_profile_budget_asks_twice_but_never_blocks_the_preview(http: httpx.Client, make_token: MakeToken) -> None:
+    """Found in the browser: the model passed the profile budget as a hard limit, so Review order was refused."""
+    chat = Chat(http, make_token(budget=300))
+    capped: Step = [("preview_order", {"max_total": 300})]
+    try:
+        chat.say("a dosa", ADD, PREVIEW, "Shall I place it?")  # D0001 costs 343
+        events, _ = chat.say("please preview my order", capped, "Shall I place it?")
+        assert of(events, "preview")
+        chat.say("yes")
+        assert chat.orders() == []
+        chat.say("yes")
+        assert len(chat.orders()) == 1
+        events, _ = chat.say("a dosa, budget 300", ADD, capped, "That is over your limit.")
+        assert not of(events, "preview"), "a limit stated in the chat is still strict"
+    finally:
+        app.dependency_overrides.pop(get_model, None)
+
+
 def test_a_failed_turn_does_not_forget_what_the_user_said(chat: Chat) -> None:
     """Found by the evals: a rate-limited turn lost "under 300", and the retry previewed a ₹343 dish."""
     events, _ = chat.say("a dosa under 300, no peanuts", expect_end="error")  # no scripted steps, so the model fails

@@ -44,8 +44,10 @@ Code decides everything that would be costly to get wrong:
 
 - **Was that a yes?** Only a message made entirely of agreement words counts, in English, Hindi or Hinglish. "Yes but
   make it two" is an edit. A yes counts only if the previous reply showed a preview.
-- **Placing the order.** `place_order` is withheld from the model. The runner calls it, then tells the model what
-  happened so it can put it into words.
+- **Placing the order.** `place_order` is withheld from the model. The runner calls it and
+  writes the reply itself, so a model outage after a yes cannot hide an order that went through.
+- **Reply language.** Code picks English, Hindi or Hinglish from the user's message. Left to itself, the model answered
+  English in Hinglish.
 - **Skipped previews.** If the model changes the cart and stops, the runner previews the order itself.
 - **Limits stated in chat.** Allergies and spending limits are parsed from the user's messages and added to tool calls.
 
