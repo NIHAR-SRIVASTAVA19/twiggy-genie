@@ -1,0 +1,19 @@
+# Render blueprint. Use an always-on plan: a sleeping instance makes the first MCP call time out.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    region: singapore
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: LLM_BASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false

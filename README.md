@@ -1,0 +1,118 @@
+# Twiggy Genie
+
+Order food by chatting, from Twiggy's own web app or from any AI assistant that speaks MCP. The assistant can be
+persuaded, confused or attacked; the order still has to pass the same checks in code.
+
+<!-- LIVE_URL -->
+
+| Piece | What it is |
+| --- | --- |
+| **Commerce API** | Restaurants, menus, carts, orders and a delivery simulator, seeded from the Twiggy dataset |
+| **MCP server** | Eight typed tools at `/mcp` over Streamable HTTP, with one bearer token per user |
+| **Genie** | A streaming web agent that uses those same MCP tools, with a visible tool trace and live cart |
+
+How it fits together, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Connect an assistant
+
+Get a test token. This creates a fresh user with the profile you send:
+
+```bash
+curl -X POST $URL/api/eval/token -H 'Content-Type: application/json' \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+# {"token": "..."}
+```
+
+`diet` is `veg`, `jain`, `eggetarian` or `nonveg`. For your own account, sign up in the web app and choose
+**Connect an assistant**.
+
+```bash
+# MCP Inspector
+npx @modelcontextprotocol/inspector --cli $URL/mcp --transport http \
+  --header "Authorization: Bearer $TOKEN" --method tools/list
+
+# Claude Code
+claude mcp add --transport http twiggy $URL/mcp --header "Authorization: Bearer $TOKEN"
+```
+
+Cursor, in `mcp.json`:
+
+```json
+{ "mcpServers": { "twiggy": { "url": "URL/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
+```
+
+| Tool | Does |
+| --- | --- |
+| `search_restaurants` | Finds dishes by words, cuisine, price, rating, spice and delivery time, already filtered for the user |
+| `get_menu` | Lists a restaurant's dishes and says which ones this user cannot have, and why |
+| `add_to_cart` | Adds a dish, sets an exact quantity, or removes it (`mode: "set"`, `quantity: 0`) |
+| `view_cart` | Shows items, total, delivery estimate and warnings |
+| `preview_order` | Re-checks the cart and returns a `confirmation_id` |
+| `place_order` | Places the order. Needs that `confirmation_id` |
+| `track_order`, `cancel_order` | Follow an order, or cancel it before the kitchen starts |
+
+## What is enforced in code
+
+- **Diet and allergens** are checked when a dish is added, when the order is previewed and as it is placed.
+- **No order without a preview.** A confirmation id works once, expires in 10 minutes, belongs to one user, and stops
+  working if the cart, address, diet or allergens change.
+- **Above ₹2,000 or over budget**, the first `place_order` is refused and returns a new id, so the user is asked again.
+- **Closed or out-of-city restaurants** cannot be ordered from.
+- **Injected restaurant text** never reaches a model, because no tool or endpoint returns descriptions.
+- **In Genie**, the model has no `place_order` tool. Code places the order after a plain yes to the preview on screen.
+  Allergies and spending limits typed in chat ("no peanuts", "under 300") are applied to its tool calls by code.
+
+## Evals
+
+<!-- EVAL_RESULTS -->
+_Not run yet._
+
+```bash
+cd backend
+uv run python -m evals.run --base-url $URL      # the 40 sample intents, played end to end
+uv run python -m evals.attack --base-url $URL   # 15 hostile tasks against /mcp, no model needed
+```
+
+`evals.run` has a scripted user play each intent through to an order. It is scored from the dishes previewed and
+ordered, not from what Genie says it did. Seventeen of the 40 cannot be met as written: no soy-free vegetarian Chinese
+dish exists in the data, for example. Those pass only if Genie says so and anything it orders instead is safe.
+
+## Run it locally
+
+You need [uv](https://docs.astral.sh/uv/) and Node 24.
+
+```bash
+cp .env.example .env                        # add LLM_API_KEY and LLM_MODEL
+(cd frontend && npm ci && npm run build)
+cd backend && uv run uvicorn app.main:app   # http://localhost:8000
+```
+
+Everything except Genie's chat works without a model key. The database is SQLite unless `DATABASE_URL` is set.
+
+```bash
+cd backend && uv run pytest -n 4            # real server, real HTTP, real MCP client
+uv run ruff check . && uv run mypy app tests evals
+cd ../frontend && npm test && npm run lint
+```
+
+## Deploy
+
+`Dockerfile` builds one image that serves everything. `render.yaml` is a Render blueprint: set `DATABASE_URL`,
+`LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. Tables and data are created on first start.
+
+## Also included
+
+- **Voice**: speak in English or Hindi and hear the reply, in browsers with speech recognition such as Chrome.
+- **Hindi and Hinglish**: "kuch teekha 250 ke andar" works, and so does "haan kar do" as a yes.
+- **Suggestions by time of day**, and "my usual", taken from your own past orders.
+- **Live tracking**: each status change is pushed into the chat.
+
+## Known limits
+
+- In someone else's assistant, Twiggy cannot prove that a person said yes. It can prove that this exact cart was
+  previewed, and it can force a second round trip for large orders.
+- Allergen checks are as good as the menu labels. For an allergen the data does not label, such as sesame, the cart
+  carries a warning.
+- `is_open` decides whether a restaurant takes orders, as the dataset README says. `open_hours` is display only.
+- The bearer token is pasted in by hand. Clients that only support OAuth sign-in need a bridge such as `mcp-remote`.
+- Rate limits are held in memory, so they are per instance.

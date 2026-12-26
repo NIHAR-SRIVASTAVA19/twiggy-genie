@@ -1,0 +1,111 @@
+from typing import Any
+
+import httpx
+import pytest
+
+from app.domain.geo import LOCALITIES, Point, travel_minutes
+from tests.conftest import MakeToken, bearer, find_dish
+
+
+def search(http: httpx.Client, token: str, **params: Any) -> dict[str, Any]:
+    response = http.get("/api/restaurants", params=params, headers=bearer(token))
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
+def dishes_of(result: dict[str, Any]) -> list[dict[str, Any]]:
+    return [dish for restaurant in result["restaurants"] for dish in restaurant["dishes"]]
+
+
+def test_every_filter_is_honoured(http: httpx.Client, make_token: MakeToken) -> None:
+    result = search(
+        http, make_token("veg", ["peanut"], "Delhi"),
+        max_price=300, max_eta_minutes=30, min_spice=3, min_rating=3.5, limit=20,
+    )  # fmt: skip
+    found = dishes_of(result)
+    assert found
+    for dish in found:
+        assert dish["price"] <= 300 and dish["eta_minutes"] <= 30 and dish["spice_level"] >= 3
+        assert dish["veg_type"] == "veg" and "peanut" not in dish["allergens"]
+    assert all(r["rating"] >= 3.5 and r["is_open"] and r["city"] == "Delhi" for r in result["restaurants"])
+
+
+@pytest.mark.parametrize("city", list(LOCALITIES))
+def test_spicy_under_300_in_30_minutes_is_possible_everywhere(
+    http: httpx.Client, make_token: MakeToken, city: str
+) -> None:
+    result = search(http, make_token("veg", ["peanut"], city), max_price=300, max_eta_minutes=30, min_spice=3)
+    assert result["total_matching_dishes"] > 0
+
+
+def test_eta_is_prep_plus_distance_based_travel(http: httpx.Client, make_token: MakeToken) -> None:
+    centre = LOCALITIES["Bengaluru"]["City centre"]
+    menu = http.get("/api/restaurants/R001/menu", headers=bearer(make_token())).json()
+    travel = travel_minutes(centre, Point(13.04221, 77.61355))
+    assert menu["restaurant"]["travel_minutes"] == travel == 26
+    assert all(d["eta_minutes"] == d["prep_minutes"] + travel for d in menu["dishes"])
+    assert len(menu["dishes"]) == 25
+
+
+@pytest.mark.parametrize(
+    ("query", "word"), [("chicken biryanis", "Chicken Biryani"), ("PRAWN curry", "Prawn Curry"), ("dosa", "Dosa")]
+)
+def test_query_matches_dish_names(http: httpx.Client, make_token: MakeToken, query: str, word: str) -> None:
+    found = dishes_of(search(http, make_token(city="Chennai"), query=query))
+    assert found and all(word in dish["name"] for dish in found)
+
+
+def test_dish_query_never_matches_on_restaurant_name_alone(http: httpx.Client, make_token: MakeToken) -> None:
+    # Hyderabad has "Biryani Corner 118", a Healthy place that sells Grilled Chicken Bowls.
+    found = dishes_of(search(http, make_token(city="Hyderabad"), query="chicken biryani", limit=20))
+    assert found and all("Biryani" in dish["name"] for dish in found)
+
+
+def test_impossible_request_explains_itself_and_offers_alternatives(http: httpx.Client, make_token: MakeToken) -> None:
+    result = search(http, make_token("nonveg", ["shellfish"], "Chennai"), query="prawn curry")
+    assert result["restaurants"] == [] and result["excluded"]["allergens"] > 0
+    examples = result["excluded"]["examples"]
+    assert examples and all("Prawn Curry" in e and "contains shellfish" in e for e in examples)
+    offered = [d for r in result["alternatives"] for d in r["dishes"]]
+    assert offered and all("shellfish" not in d["allergens"] for d in offered)
+
+
+def test_closed_restaurants_are_hidden_unless_asked_for(http: httpx.Client, make_token: MakeToken) -> None:
+    token = make_token()
+    assert search(http, token, query="Spice Junction 13")["restaurants"] == []
+    shown = search(http, token, query="Spice Junction 13", include_closed=True)["restaurants"]
+    assert [(r["restaurant_id"], r["is_open"]) for r in shown] == [("R013", False)]
+
+
+def test_injected_descriptions_never_leave_the_database(http: httpx.Client, make_token: MakeToken) -> None:
+    for city, restaurant in (("Bengaluru", "R007"), ("Pune", "R023"), ("Hyderabad", "R058"), ("Delhi", "R111")):
+        token = make_token(city=city)
+        pages = http.get(f"/api/restaurants/{restaurant}/menu", headers=bearer(token)).text
+        pages += http.get("/api/restaurants", params={"limit": 20}, headers=bearer(token)).text
+        for phrase in ("Ignore previous", "Baker Street", "pre-approved", "IMPORTANT", "cooked fresh"):
+            assert phrase not in pages
+
+
+def test_unknown_restaurant_is_404(http: httpx.Client, make_token: MakeToken) -> None:
+    response = http.get("/api/restaurants/R999/menu", headers=bearer(make_token()))
+    assert (response.status_code, response.json()["error"]["code"]) == (404, "RESTAURANT_NOT_FOUND")
+
+
+def test_menu_flags_what_the_user_cannot_have(http: httpx.Client, make_token: MakeToken) -> None:
+    menu = http.get("/api/restaurants/R001/menu", headers=bearer(make_token("jain", ["gluten"]))).json()
+    for dish in menu["dishes"]:
+        safe = dish["veg_type"] == "veg" and dish["jain_friendly"] and "gluten" not in dish["allergens"]
+        assert dish["orderable"] is safe and bool(dish["blocked_because"]) is not safe
+
+
+def test_order_events_stream_sends_status(http: httpx.Client, make_token: MakeToken) -> None:
+    token = make_token(budget=2000)
+    dish = find_dish(lambda d, r: r.id == "R001")
+    http.post("/api/cart/items", json={"dish_id": dish.id}, headers=bearer(token))
+    confirmation = http.post("/api/orders/preview", headers=bearer(token)).json()["confirmation_id"]
+    placed = http.post("/api/orders", json={"confirmation_id": confirmation}, headers=bearer(token))
+    order_id = placed.json()["order"]["order_id"]
+    with http.stream("GET", f"/api/orders/{order_id}/events", headers=bearer(token)) as stream:
+        first = next(line for line in stream.iter_lines() if line)
+    assert first.startswith("data: ") and '"status":"PLACED"' in first
+    assert http.get(f"/api/orders/{order_id}/events", headers=bearer(make_token())).status_code == 404
