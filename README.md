@@ -68,15 +68,19 @@ All 40 sample intents, run on 27 December 2026 with `gemini-3.5-flash-lite` agai
 
 | Measure | Result |
 | --- | --- |
-| Task success | 40 of 40 |
+| Task success | 39 of 40 |
 | Constraint violations | 0 |
-| Average tool calls per task | 4.0 |
-| Latency per reply | 2.1 s median, 7.7 s at the 95th percentile |
-| Cost | $0.0054 per task, $0.21 for the run |
+| Average tool calls per task | 3.8 |
+| Latency per reply | 2.6 s median, 8.3 s at the 95th percentile |
+| Cost | $0.0048 per task, $0.19 for the run |
+
+The miss was intent 40: the free tier's cap of 500 model requests a day ran out, so Genie could not answer. The run
+before it, on nearly the same code, passed all 40, that intent included
+([transcripts](docs/evals/run-2-all-intents.json)).
 
 This is one run, with a scripted user. The scorer checks that Genie kept to the constraints and either ordered or said
 honestly why it could not. It does not judge taste. Full transcripts are in
-[`run-2-all-intents.json`](docs/evals/run-2-all-intents.json).
+[`run-3-after-budget-fix.json`](docs/evals/run-3-after-budget-fix.json).
 
 **What the first run taught us.** An earlier run of 13 intents scored 10 of 13
 ([transcripts](docs/evals/run-1-thirteen-intents.json)). The three failures were the scorer's: Genie had correctly said
