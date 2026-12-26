@@ -1,6 +1,6 @@
 import pytest
 
-from app.agent.understanding import is_plain_yes, stated_allergens, stated_limit
+from app.agent.understanding import is_plain_yes, reply_language, stated_allergens, stated_limit
 
 
 @pytest.mark.parametrize(
@@ -82,3 +82,20 @@ def test_allergens_stated_in_chat(text: str, expected: list[str]) -> None:
 )
 def test_spending_limits_stated_in_chat(messages: list[str], expected: int | None) -> None:
     assert stated_limit(messages) == expected
+
+
+@pytest.mark.parametrize(
+    ("messages", "expected"),
+    [
+        (["get me a light jain lunch"], "English"),
+        (["something nice"], "English"),
+        (["please do it"], "English"),
+        (["kuch teekha chahiye"], "Hinglish"),
+        (["मुझे डोसा चाहिए"], "Hindi"),
+        (["kuch teekha chahiye", "yes"], "Hinglish"),
+        (["kuch teekha chahiye", "actually give me a dosa"], "English"),
+    ],
+)
+def test_reply_language_follows_the_user(messages: list[str], expected: str) -> None:
+    """Found by the evals: the model answered plain English requests in Hinglish."""
+    assert reply_language(messages) == expected

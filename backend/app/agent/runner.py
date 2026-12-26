@@ -10,7 +10,7 @@ from app.agent import replies
 from app.agent.llm import ChatModel, Completion, Message, TextDelta
 from app.agent.prompt import build_system_prompt
 from app.agent.toolbox import PLACE_ORDER, Toolbox, ToolResult
-from app.agent.understanding import is_plain_yes, stated_allergens, stated_limit
+from app.agent.understanding import Language, is_plain_yes, reply_language, stated_allergens, stated_limit
 from app.schemas import CartView, ProfileView
 
 MAX_STEPS = 8
@@ -104,7 +104,7 @@ def _summarise(name: str, result: ToolResult) -> str:
             return f"Order {data['status'].replace('_', ' ').lower()}"
 
 
-async def _place_pending(turn: Turn, confirmation_id: str, message: str) -> AsyncIterator[Event]:
+async def _place_pending(turn: Turn, confirmation_id: str, language: Language) -> AsyncIterator[Event]:
     """The only route to an order. The model is not involved, so it cannot be talked into one."""
     results: list[ToolResult] = []
     async for event in _run_tool(turn, "confirmed", PLACE_ORDER, {"confirmation_id": confirmation_id}, results):
@@ -112,14 +112,14 @@ async def _place_pending(turn: Turn, confirmation_id: str, message: str) -> Asyn
     result = results[0]
     if result.ok:
         turn.state.order_starts_at = len(turn.state.messages)
-        text = replies.order_placed(message, result.data)
+        text = replies.order_placed(language, result.data)
     elif result.data["error"]["code"] == "SECOND_CONFIRMATION_REQUIRED":
         preview = result.data["preview"]
         turn.state.pending_confirmation_id = preview["confirmation_id"]
         yield {"type": "preview", "preview": preview}
-        text = replies.ask_again(message, preview["second_confirmation_reasons"])
+        text = replies.ask_again(language, preview["second_confirmation_reasons"])
     else:
-        text = replies.not_placed(message, result.data["error"]["message"])
+        text = replies.not_placed(language, result.data["error"]["message"])
     turn.state.messages.append({"role": "assistant", "content": text})
     yield {"type": "token", "text": text}
 
@@ -130,15 +130,16 @@ async def run_turn(turn: Turn, message: str, confirm_id: str | None = None) -> A
     pending, state.pending_confirmation_id = state.pending_confirmation_id, None
     state.messages.append({"role": "user", "content": message})
 
+    language = reply_language([m["content"] for m in state.messages if m["role"] == "user"])
     if pending and (confirm_id == pending if confirm_id else is_plain_yes(message)):
-        async for event in _place_pending(turn, pending, message):
+        async for event in _place_pending(turn, pending, language):
             yield event
         return
 
     avoid = stated_allergens([m["content"] for m in state.messages if m["role"] == "user"])
     limit = stated_limit([m["content"] for m in state.messages[state.order_starts_at :] if m["role"] == "user"])
     cart = CartView.model_validate((await turn.toolbox.call("view_cart", {})).data)
-    system = {"role": "system", "content": build_system_prompt(turn.profile, cart, turn.usuals, avoid, limit)}
+    system = {"role": "system", "content": build_system_prompt(turn.profile, cart, turn.usuals, avoid, limit, language)}
     specs = await turn.toolbox.specs_for_model()
 
     unpreviewed_change = False

@@ -4,11 +4,12 @@ import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from app.agent.understanding import Language
 from app.schemas import CartView, ProfileView
 
 RULES = """\
-You are Genie, Twiggy's food-ordering assistant for India. Be warm, brief and concrete. Reply in the user's \
-language and script: English, Hindi or Hinglish. Prices are in rupees (₹). Use plain text, no tables or headings.
+You are Genie, Twiggy's food-ordering assistant for India. Be warm, brief and concrete. Write \
+your whole reply in the REPLY LANGUAGE given below. Prices are in rupees (₹). Use plain text, no tables or headings.
 
 ASK OR ACT
 - Act when the request names a dish, a cuisine, a restaurant, or at least one concrete property (spicy, light, \
@@ -18,6 +19,8 @@ nice", "I'm hungry") or when the message refers to something that does not exist
 - Never ask about diet, allergens, city or address: you already have them.
 
 SEARCHING
+- Search only for what the user said. Never add a dish, cuisine or spice level they did not mention: "a light jain \
+lunch" is just max_spice 1, with no query and no cuisine.
 - Use dish words as `query` and turn wishes into filters: spicy is min_spice 3, mild or light is max_spice 1, \
 "under 300" is max_price 300, "in 30 minutes" is max_eta_minutes 30, dessert is cuisine Desserts.
 - If the search returns only `alternatives`, or the user asked for something their diet or allergens rule out, say \
@@ -61,6 +64,7 @@ def build_system_prompt(
     usuals: list[str],
     avoid: list[str],
     limit: int | None,
+    language: Language,
 ) -> str:
     now = datetime.now(ZoneInfo("Asia/Kolkata"))
     facts = {
@@ -84,6 +88,7 @@ def build_system_prompt(
     }
     sections = [
         RULES,
+        f"REPLY LANGUAGE: {language}" + (", in Roman script" if language == "Hinglish" else ""),
         f"USER: {json.dumps(facts, ensure_ascii=False)}",
         f"CART NOW: {json.dumps(basket, ensure_ascii=False) if cart.items else 'empty'}",
         "THEIR USUAL (offer when they ask for 'the usual', or as a gentle suggestion): "

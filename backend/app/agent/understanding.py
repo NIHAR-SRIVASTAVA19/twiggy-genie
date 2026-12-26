@@ -1,6 +1,7 @@
 """The few readings of a user message that must be decided by code rather than by the model."""
 
 import re
+from typing import Literal
 
 from app.domain.policy import normalise_allergens
 
@@ -142,3 +143,25 @@ def stated_limit(messages: list[str]) -> int | None:
             if match := pattern.search(text):
                 limit = int(match["amount"].replace(",", ""))
     return limit
+
+
+Language = Literal["English", "Hinglish", "Hindi"]
+
+_DEVANAGARI = re.compile(r"[\u0900-\u097F]")
+# Romanised Hindi words that are not also English words.
+_HINGLISH = re.compile(
+    r"\b(haan|haanji|nahi|nahin|kuch|kya|mujhe|mera|meri|chahiye|chahte|karo|kar|karna|hai|hain|teekha|tikha|meetha|"
+    r"halka|khana|khaana|bhook|jaldi|aur|wala|wali|mein|ke|ka|ki|se|bhi|abhi|theek|thik|bilkul|dijiye|bhai|yaar)\b"
+)
+
+
+def reply_language(messages: list[str]) -> Language:
+    """The language to answer in. A short "yes" or "2" keeps the language of the message before it."""
+    for message in reversed(messages):
+        if _DEVANAGARI.search(message):
+            return "Hindi"
+        if _HINGLISH.search(message.lower()):
+            return "Hinglish"
+        if len(message.split()) > 2:
+            break
+    return "English"

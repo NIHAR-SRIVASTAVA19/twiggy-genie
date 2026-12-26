@@ -29,7 +29,8 @@ WANTED: dict[str, Wanted] = {
 
 SAYS_UNAVAILABLE = re.compile(
     r"\b(can'?t|cannot|couldn'?t|could not|unable|unfortunately|sorry|no\b.{0,60}\b(available|found|match|option|dish|"
-    r"dessert|restaurant)|not (available|find|found|able|have|serve)|don'?t (have|see|find)|doesn'?t (exist|have)|"
+    r"dessert|restaurant)|not (available|find|found|able|have|serve)|(don'?t|do not) (have|see|find)|"
+    r"(doesn'?t|does not) (exist|have)|nahi+n?\b|"
     r"isn'?t|aren'?t|contains?|didn'?t find|nothing|none)\b",
     re.IGNORECASE | re.DOTALL,
 )
