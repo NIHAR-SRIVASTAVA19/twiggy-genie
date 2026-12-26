@@ -117,8 +117,12 @@ cd ../frontend && npm test && npm run lint
 
 ## Deploy
 
-`Dockerfile` builds one image that serves everything. `render.yaml` is a Render blueprint: set `DATABASE_URL`,
-`LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. Tables and data are created on first start.
+**Vercel.** Import the repository, set the root directory to `backend`, and add `JWT_SECRET`, `DATABASE_URL`,
+`LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. `backend/vercel.json` does the rest. Use the database's pooled address.
+
+**Anywhere else.** `Dockerfile` builds one image that serves everything, and `render.yaml` is a Render blueprint for it.
+
+Tables and data are created on first start.
 
 ## Also included
 

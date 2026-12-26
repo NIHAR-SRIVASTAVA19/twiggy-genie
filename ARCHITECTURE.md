@@ -70,7 +70,10 @@ allergen check.
   lets an assistant say "the prawn curry contains shellfish" instead of quietly serving something else.
 - **Refusals are text only.** Strict clients validate structured content against the success schema even when a call
   failed, which we found with MCP Inspector.
-- **Stateless MCP.** Every request carries its token, so any instance can answer it.
+- **Stateless MCP.** Every request carries its token, so any instance can answer it. That is what lets the same code run
+  on Vercel's functions and in a container.
+- **Genie calls the MCP server in-process.** It uses the official MCP client, the full protocol and the user's own token,
+  but no network hop, so it needs no public address and cannot be locked out by a host's login page.
 - **Tokens** are signed JWTs with a version number, so a user can revoke all of theirs at once. The web app keeps its token
   in an HttpOnly, SameSite=Strict cookie. Passwords use Argon2.
 - **One cart per user, one restaurant per cart**, as food apps do. The cart row doubles as the lock that puts one user's
