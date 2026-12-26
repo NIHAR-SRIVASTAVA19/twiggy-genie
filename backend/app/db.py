@@ -39,7 +39,10 @@ def utcnow() -> datetime:
 
 def build_engine(url: str) -> Engine:
     if not url.startswith("sqlite"):
-        return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=10)
+        # No server-side prepared statements: they can break behind a transaction pooler such as Neon's.
+        return create_engine(
+            url, pool_pre_ping=True, pool_size=10, max_overflow=10, connect_args={"prepare_threshold": None}
+        )
 
     engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
 

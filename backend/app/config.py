@@ -6,18 +6,24 @@ from pathlib import Path
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+BACKEND = Path(__file__).resolve().parents[1]
+REPO_ROOT = BACKEND.parent
 DEV_SECRET = "dev-only-secret-change-me-in-production"
+
+
+def _bundled(copied: str, original: Path) -> Path:
+    """Vercel ships only the backend folder, so its build copies the dataset and web app in (see vercel.json)."""
+    return BACKEND / copied if (BACKEND / copied).is_dir() else original
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(REPO_ROOT / ".env", ".env"), env_file_encoding="utf-8", extra="ignore")
 
     environment: str = "development"
+    vercel: str = ""  # Vercel sets VERCEL=1 itself
     database_url: str = f"sqlite:///{(REPO_ROOT / 'twiggy.db').as_posix()}"
-    data_dir: Path = REPO_ROOT / "data"
-    static_dir: Path = REPO_ROOT / "frontend" / "dist"
-    port: int = 8000
+    data_dir: Path = _bundled("bundled_data", REPO_ROOT / "data")
+    static_dir: Path = _bundled("bundled_web", REPO_ROOT / "frontend" / "dist")
 
     jwt_secret: SecretStr = SecretStr(DEV_SECRET)
     session_hours: int = 24 * 7
@@ -39,16 +45,10 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_input_usd_per_million: float = 0.0
     llm_output_usd_per_million: float = 0.0
-    # Where Genie reaches the MCP server. Defaults to this same process.
-    mcp_url: str = ""
 
     @property
     def is_production(self) -> bool:
-        return self.environment == "production"
-
-    @property
-    def resolved_mcp_url(self) -> str:
-        return self.mcp_url or f"http://127.0.0.1:{self.port}/mcp"
+        return self.environment == "production" or bool(self.vercel)
 
     @property
     def sqlalchemy_url(self) -> str:

@@ -21,10 +21,8 @@ _SQLITE_URL = f"sqlite:///{(_TMP / 'test.db').as_posix()}"
 os.environ.update(
     ENVIRONMENT="test",
     DATABASE_URL=os.environ.get("TEST_DATABASE_URL", _SQLITE_URL).replace("{worker}", _WORKER),
-    PORT=str(PORT),
     LLM_API_KEY="",
     LLM_MODEL="",
-    MCP_URL="",
 )
 
 import httpx  # noqa: E402

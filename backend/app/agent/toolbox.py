@@ -2,14 +2,16 @@
 
 import json
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
+import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared._httpx_utils import create_mcp_http_client
 from mcp_types import TextContent
+from starlette.types import ASGIApp
 
 # Withheld from the model. Only `runner` calls it, after the user's own yes.
 PLACE_ORDER = "place_order"
@@ -50,9 +52,24 @@ class Toolbox:
 
 
 @asynccontextmanager
-async def open_toolbox(url: str, token: str) -> AsyncIterator[Toolbox]:
-    async with (
-        create_mcp_http_client(headers={"Authorization": f"Bearer {token}"}) as http,
-        Client(streamable_http_client(url, http_client=http)) as client,
-    ):
+async def _connect(url: str, http: httpx2.AsyncClient) -> AsyncIterator[Toolbox]:
+    async with http, Client(streamable_http_client(url, http_client=http)) as client:
         yield Toolbox(client)
+
+
+def open_toolbox(url: str, token: str) -> AbstractAsyncContextManager[Toolbox]:
+    """Connect to an MCP server over the network."""
+    return _connect(url, create_mcp_http_client(headers=_bearer(token)))
+
+
+def open_local_toolbox(app: ASGIApp, token: str) -> AbstractAsyncContextManager[Toolbox]:
+    """Connect to the MCP server in this same process: same protocol and token check, no network hop.
+
+    Serverless hosts have no local port to call, and their public address may sit behind a login.
+    """
+    http = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), headers=_bearer(token), timeout=60)
+    return _connect("http://twiggy.internal/mcp", http)
+
+
+def _bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}

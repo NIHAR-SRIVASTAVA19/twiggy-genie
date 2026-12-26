@@ -7,16 +7,15 @@ from contextlib import AbstractAsyncContextManager
 from datetime import timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.agent.llm import ChatModel, get_model
 from app.agent.runner import ChatState, Turn, run_turn
-from app.agent.toolbox import Toolbox, open_toolbox
+from app.agent.toolbox import Toolbox, open_local_toolbox
 from app.api.deps import TokenDep
-from app.config import get_settings
 from app.db import session_scope
 from app.domain.accounts import profile_view
 from app.domain.errors import DomainError
@@ -52,8 +51,8 @@ class _Context(BaseModel):
     mcp_token: str
 
 
-def get_toolbox_opener() -> ToolboxOpener:
-    return lambda token: open_toolbox(get_settings().resolved_mcp_url, token)
+def get_toolbox_opener(request: Request) -> ToolboxOpener:
+    return lambda token: open_local_toolbox(request.app, token)
 
 
 def _load(token: str, conversation_id: str | None) -> _Context:
