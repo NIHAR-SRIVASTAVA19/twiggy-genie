@@ -13,6 +13,34 @@ persuaded, confused or attacked; the order still has to pass the same checks in 
 
 How it fits together, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Test logins
+
+Use these on the [live site](https://twiggy-genie-chi-pink-68.vercel.app), or sign up with any email. No email is sent.
+
+| Email | Password | Profile |
+| --- | --- | --- |
+| `demo.veg@example.com` | `twiggy-demo-2026` | Vegetarian, allergic to peanut, Delhi, ₹500 budget |
+| `demo.nonveg@example.com` | `twiggy-demo-2026` | Non-vegetarian, no allergies, Bengaluru, ₹1,000 budget |
+
+Both are shared, so the cart may hold someone else's dishes. For the API and `/mcp`, get a token as shown below.
+
+## Feature status
+
+| | Feature | Status |
+| --- | --- | --- |
+| M1 | Sign up, log in, profile, per-user carts and orders | Done |
+| M2 | Search filters, ETA, menus, carts, order lifecycle, closed restaurants | Done |
+| M3 | MCP server: eight typed tools, bearer token per user, confirmation ids | Done. Used from MCP Inspector and Claude Code |
+| M4 | Genie: multi-turn edits, one clarifying question, preview before ordering | Done |
+| M5 | Allergen, diet, ₹2,000 and injection guardrails in code | Done |
+| M6 | Eval script and results | Done: 40 of 40 intents |
+| G1 | Streaming replies with a tool trace | Done |
+| G2 | "My usual", from past orders | Done |
+| G3 | Live order tracking in the chat (SSE) | Done |
+| Bonus | Hinglish, suggestions by time of day | Done |
+| Bonus | Voice in and out | Built, not covered by automated tests |
+| Bonus | Group orders from a shared link | Not built |
+
 ## Connect an assistant
 
 Get a test token. This creates a fresh user with the profile you send:
@@ -142,6 +170,16 @@ Tables and data are created on first start.
   Delivery is simulated at demo speed: an order goes from placed to delivered in about 2 minutes, whatever its estimate.
 - **Connected assistant**: once Claude, Cursor or another client uses your token, the web app shows its name and when it
   was last active.
+
+## AI usage log
+
+- **Tool:** Claude Code (Claude Opus 5.6), used throughout. The code, tests and documents were written with it.
+- **Author's part:** the brief and direction, the choice of Gemini, Neon and Vercel, setting up and connecting those
+  services, trying the live site, and deciding what to fix and add. Examples are the wrong answers about tea and an
+  unlisted restaurant, the dish cards, the connected-assistant status and the demo-speed note.
+- **How the output was checked:** automated tests, the 40 sample intents, 15 hostile tasks and use of the live site.
+- **AI in the product:** Genie runs on Gemini (`gemini-3.5-flash-lite`). The MCP server and the rules it enforces use no
+  model.
 
 ## Known limits
 

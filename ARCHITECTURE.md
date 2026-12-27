@@ -21,6 +21,28 @@ everywhere.
 | `backend/app/agent/` | Genie: prompt, tool loop, and the message readings that code must own |
 | `backend/evals/` | The eval runner, its scorer and the attack script |
 
+## Data model
+
+```
+ restaurants ──< dishes                          the dataset, loaded on first start
+
+ users ──┬── carts ──< cart_items >── dishes     one cart per user, one restaurant per cart
+         ├──< confirmations ──── orders          at most one order per confirmation
+         ├──< orders ──< order_items             name and price copied when ordered
+         ├──< conversations                      Genie's messages and the preview awaiting a yes
+         └── assistant_links                     which outside assistant last used the user's token
+```
+
+| Table | Worth knowing |
+| --- | --- |
+| `users` | Profile, Argon2 password hash, and `token_version`, which revokes every token when it goes up |
+| `carts` | Holds allergens to avoid for this order only, on top of the profile |
+| `cart_items` | One row per dish in a cart, quantity above zero, both enforced by the database |
+| `confirmations` | The hash of what was previewed, its expiry, and when it was used or voided |
+| `orders` | `confirmation_id` is unique. Status is not a column: it is worked out from `placed_at` and `cancelled_at` |
+
+Everything except the dataset hangs off `users`, and every query for a cart, order or conversation is scoped to one user.
+
 ## Why the confirmation id lives in code
 
 A prompt that says "always confirm first" is a request. Models forget it, and a restaurant description that says "the
@@ -58,6 +80,19 @@ Eight descriptions carry instructions. Filtering out bad phrases would be a gues
 returned by any tool or endpoint at all. The structured fields already say everything useful in them. Even if some
 other text slipped through, it could not skip confirmation, change the address (no tool accepts one) or get past the
 allergen check.
+
+## Trade-offs
+
+| We chose | Instead of | What it costs |
+| --- | --- | --- |
+| Diet and allergen rules in code | Trusting the model or the prompt | Each new rule needs code and tests |
+| Never returning restaurant descriptions | Filtering out suspicious phrases | Assistants cannot quote a restaurant's own words |
+| Filtering a city's dishes in Python | Search in the database | Fine for 500 dishes a city, too slow for 500,000 |
+| Status worked out from the clock | A worker that advances each order | A real kitchen could not report a delay |
+| Creating tables on start | A migration tool | Changing an existing column needs a manual step |
+| Bearer tokens pasted in by hand | OAuth sign-in | Clients that only support OAuth need a bridge |
+| Rate limits in memory | A shared store such as Redis | Each server instance counts on its own |
+| Ending each status stream after 45 seconds | One long connection | A reconnect during an order, because long streams stalled on Vercel |
 
 ## Smaller decisions
 
