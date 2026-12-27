@@ -9,10 +9,11 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.api.deps import SESSION_COOKIE, SessionDep, UserDep
 from app.config import get_settings
 from app.domain.accounts import authenticate, create_user, profile_view, update_profile
+from app.domain.assistants import assistant_view, forget_assistant
 from app.domain.geo import CITY_CENTRE, LOCALITIES
 from app.domain.policy import KNOWN_ALLERGENS, Diet
 from app.models import User
-from app.schemas import ProfileView
+from app.schemas import AssistantView, ProfileView
 from app.security import RateLimiter, issue_token
 
 router = APIRouter(prefix="/api")
@@ -139,10 +140,17 @@ def create_mcp_token(user: UserDep) -> TokenResponse:
     return TokenResponse(token=issue_token(user, timedelta(days=get_settings().mcp_token_days)))
 
 
+@router.get("/me/assistant")
+def connected_assistant(user: UserDep, session: SessionDep) -> AssistantView | None:
+    """The outside assistant that last used this account over MCP, if any."""
+    return assistant_view(session, user)
+
+
 @router.post("/me/revoke-tokens", status_code=204)
-def revoke_tokens(user: UserDep, response: Response) -> None:
+def revoke_tokens(user: UserDep, response: Response, session: SessionDep) -> None:
     """Invalidate every token for this account, including the current browser session."""
     user.token_version += 1
+    forget_assistant(session, user)
     response.delete_cookie(SESSION_COOKIE)
 
 

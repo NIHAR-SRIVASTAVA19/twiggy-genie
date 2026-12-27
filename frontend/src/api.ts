@@ -1,5 +1,5 @@
 import { readEvents } from './sse'
-import type { Cart, ChatEvent, Options, Order, Profile } from './types'
+import type { Assistant, Cart, ChatEvent, Options, Order, Profile } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -48,6 +48,7 @@ export const api = {
   logout: () => send('POST', '/auth/logout'),
   updateProfile: (body: ProfileFields) => json<Profile>('PATCH', '/me', body),
   createMcpToken: () => json<{ token: string }>('POST', '/me/mcp-token'),
+  assistant: () => json<Assistant | null>('GET', '/me/assistant'),
   cart: () => json<Cart>('GET', '/cart'),
   setQuantity: (dishId: string, quantity: number) =>
     json<Cart>('POST', '/cart/items', { dish_id: dishId, quantity, mode: 'set' }),

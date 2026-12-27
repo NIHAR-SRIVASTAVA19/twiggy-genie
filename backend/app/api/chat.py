@@ -76,7 +76,7 @@ def _load(token: str, conversation_id: str | None) -> _Context:
             messages=conversation.messages,
             pending_confirmation_id=conversation.pending_confirmation_id,
             order_starts_at=conversation.order_starts_at,
-            mcp_token=issue_token(user, timedelta(minutes=15)),
+            mcp_token=issue_token(user, timedelta(minutes=15), for_genie=True),
         )
 
 

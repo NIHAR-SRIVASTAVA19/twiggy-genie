@@ -27,6 +27,7 @@ function OrderTracker({ order, onCancel }: { order: Order; onCancel: () => void 
           ))}
         </ol>
       )}
+      <p className="muted">Demo speed: the whole delivery is simulated in about 2 minutes.</p>
       {order.can_cancel && (
         <button type="button" onClick={onCancel}>
           Cancel order

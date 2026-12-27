@@ -139,6 +139,9 @@ Tables and data are created on first start.
 - **Hindi and Hinglish**: "kuch teekha 250 ke andar" works, and so does "haan kar do" as a yes.
 - **Suggestions by time of day**, and "my usual", taken from your own past orders.
 - **Live tracking**: each status change is pushed into the chat, and the web app reconnects if the stream goes quiet.
+  Delivery is simulated at demo speed: an order goes from placed to delivered in about 2 minutes, whatever its estimate.
+- **Connected assistant**: once Claude, Cursor or another client uses your token, the web app shows its name and when it
+  was last active.
 
 ## Known limits
 

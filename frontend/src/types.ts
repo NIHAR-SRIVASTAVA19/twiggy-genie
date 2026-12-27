@@ -10,6 +10,12 @@ export interface Profile {
   budget: number | null
 }
 
+/** An outside assistant using this account over MCP. */
+export interface Assistant {
+  name: string
+  seconds_ago: number
+}
+
 export interface Options {
   cities: Record<string, string[]>
   diets: string[]

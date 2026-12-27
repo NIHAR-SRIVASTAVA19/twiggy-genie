@@ -8,13 +8,14 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.api import auth, chat, commerce
 from app.config import get_settings
 from app.db import session_scope
 from app.domain.errors import DomainError
-from app.mcp_server import build_mcp_app, server
+from app.mcp_server import build_mcp_app, caller_agent, server
 from app.seed import prepare_database
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -29,6 +30,7 @@ class McpMount:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["path"].rstrip("/") == "/mcp":
+            caller_agent.set(Headers(scope=scope).get("user-agent", ""))
             await self._mcp_app({**scope, "path": "/mcp", "raw_path": b"/mcp"}, receive, send)
         else:
             await self._app(scope, receive, send)

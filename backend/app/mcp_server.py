@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Annotated, Any
 
 from anyio.to_thread import run_sync
@@ -18,12 +19,13 @@ from starlette.applications import Starlette
 from app.db import session_scope
 from app.domain import cart as carts
 from app.domain import catalogue, orders
+from app.domain.assistants import note_assistant
 from app.domain.catalogue import SearchFilters, SortBy
 from app.domain.errors import DomainError
 from app.domain.policy import normalise_allergens
 from app.models import User
 from app.schemas import CartView, MenuResult, OrderView, PreviewResult, SearchResult
-from app.security import user_from_token
+from app.security import is_genie_token, user_from_token
 
 INSTRUCTIONS = """\
 Twiggy delivers food in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. The signed-in user's city, address, \
@@ -47,12 +49,20 @@ AvoidAllergens = Annotated[
 ]
 
 
+# Set for each /mcp request by `McpMount`, because the token verifier is not given the request.
+caller_agent: ContextVar[str] = ContextVar("caller_agent", default="")
+
+
 class TwiggyTokenVerifier:
     async def verify_token(self, token: str) -> AccessToken | None:
         def owner() -> str | None:
             with session_scope() as session:
                 user = user_from_token(session, token)
-                return user.id if user else None
+                if user is None:
+                    return None
+                if not is_genie_token(token):
+                    note_assistant(session, user, caller_agent.get())
+                return user.id
 
         user_id = await run_sync(owner)
         return AccessToken(token=token, client_id=user_id, subject=user_id, scopes=[]) if user_id else None

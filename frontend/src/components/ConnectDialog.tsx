@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api'
+import { lastUsed } from '../assistant'
+import type { Assistant } from '../types'
 import { Dialog } from './Dialog'
 
 function Snippet({ label, text }: { label: string; text: string }) {
@@ -22,7 +24,7 @@ function Snippet({ label, text }: { label: string; text: string }) {
   )
 }
 
-export function ConnectDialog({ onClose }: { onClose: () => void }) {
+export function ConnectDialog({ assistant, onClose }: { assistant: Assistant | null; onClose: () => void }) {
   const [token, setToken] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const url = `${window.location.origin}/mcp`
@@ -34,6 +36,11 @@ export function ConnectDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title="Order from your own assistant" onClose={onClose}>
+      {assistant && (
+        <p className="connected">
+          {assistant.name} is connected to your account, {lastUsed(assistant)}.
+        </p>
+      )}
       <p>
         Twiggy is an MCP server. A token lets an assistant search, fill your cart and order as you, with the same diet,
         allergy and confirmation checks. It lasts 30 days, so treat it like a password.

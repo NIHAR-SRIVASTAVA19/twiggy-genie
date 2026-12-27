@@ -137,6 +137,11 @@ class OrderView(BaseModel):
     can_cancel: bool
 
 
+class AssistantView(BaseModel):
+    name: str
+    seconds_ago: int = Field(description="Since its last request. Counted here, as browser clocks can be wrong")
+
+
 class ProfileView(BaseModel):
     user_id: str
     name: str

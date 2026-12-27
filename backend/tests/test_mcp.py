@@ -4,13 +4,14 @@ import asyncio
 from datetime import timedelta
 from typing import Any
 
+import httpx
 import pytest
 from sqlalchemy import update
 
 from app.agent.toolbox import Toolbox, ToolResult
 from app.db import session_scope, utcnow
 from app.models import Confirmation, Order
-from tests.conftest import MakeToken, find_dish, mcp
+from tests.conftest import MakeToken, bearer, find_dish, mcp
 
 TOOLS = {
     "search_restaurants", "get_menu", "add_to_cart", "view_cart",
@@ -43,6 +44,39 @@ async def test_tools_are_published_with_typed_schemas(make_token: MakeToken) -> 
         assert tool.description and tool.output_schema and tool.output_schema["properties"]
     schema = next(t for t in listing if t.name == "place_order").input_schema
     assert schema["required"] == ["confirmation_id"]
+
+
+async def test_a_connected_assistant_shows_in_the_web_app(make_token: MakeToken, http: httpx.Client) -> None:
+    token = make_token()
+
+    def shown() -> Any:
+        response = http.get("/api/me/assistant", headers=bearer(token))
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def connect(agent: str) -> None:
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+        headers = {**bearer(token), "Accept": "application/json, text/event-stream", "User-Agent": agent}
+        assert http.post("/mcp", json=body, headers=headers).status_code == 200
+
+    assert shown() is None
+    connect("claude-code/2.4.1 (cli)")
+    assert shown()["name"] == "Claude Code" and shown()["seconds_ago"] < 30
+    connect("<b>Evil</b> assistant")
+    assert shown()["name"] == "An assistant", "text chosen by the caller must not reach the page"
+
+    other = make_token()
+    assert http.get("/api/me/assistant", headers=bearer(other)).json() is None
+    async with asyncio.TaskGroup() as group:  # first contact, several requests at once
+        for _ in range(5):
+            group.create_task(asyncio.to_thread(connect_as, http, other))
+    assert http.get("/api/me/assistant", headers=bearer(other)).json()["name"] == "Cursor"
+
+
+def connect_as(http: httpx.Client, token: str) -> None:
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    headers = {**bearer(token), "Accept": "application/json, text/event-stream", "User-Agent": "Cursor/3.1"}
+    assert http.post("/mcp", json=body, headers=headers).status_code == 200
 
 
 async def test_refusals_carry_text_only(make_token: MakeToken) -> None:

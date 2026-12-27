@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api'
+import { isActive, lastUsed, useAssistant } from '../assistant'
 import { allergenLabel, DIET_LABELS } from '../labels'
 import { suggestionsFor } from '../suggestions'
 import type { ChatItem, Options, Profile } from '../types'
@@ -27,6 +28,7 @@ export function Workspace({ profile, options, onProfileChange, onLogout }: Props
   const speak = useRef<(text: string) => void>(() => undefined)
   const onReply = useCallback((text: string) => speak.current(text), [])
   const genie = useGenie(onReply)
+  const assistant = useAssistant()
   const { send, items, busy } = genie
   const voice = useVoice(send)
   useEffect(() => {
@@ -90,8 +92,15 @@ export function Workspace({ profile, options, onProfileChange, onLogout }: Props
           {profile.allergens.length > 0 && ` · no ${profile.allergens.map(allergenLabel).join(', ')}`}
         </button>
         <nav>
-          <button type="button" onClick={() => setDialog('connect')}>
-            Connect an assistant
+          <button type="button" className="assistant" onClick={() => setDialog('connect')}>
+            {assistant ? (
+              <>
+                <span className="dot" data-active={isActive(assistant)} aria-hidden="true" />
+                {assistant.name} connected <span className="muted">· {lastUsed(assistant)}</span>
+              </>
+            ) : (
+              'Connect an assistant'
+            )}
           </button>
           <button type="button" onClick={onLogout}>
             Log out
@@ -180,7 +189,7 @@ export function Workspace({ profile, options, onProfileChange, onLogout }: Props
       {dialog === 'profile' && (
         <ProfileDialog profile={profile} options={options} onSaved={onProfileChange} onClose={() => setDialog(null)} />
       )}
-      {dialog === 'connect' && <ConnectDialog onClose={() => setDialog(null)} />}
+      {dialog === 'connect' && <ConnectDialog assistant={assistant} onClose={() => setDialog(null)} />}
     </div>
   )
 }

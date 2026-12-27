@@ -82,6 +82,11 @@ def test_order_is_placed_only_after_a_yes(chat: Chat) -> None:
     assert "Order placed!" in of(events, "token")[0]["text"] and not model.systems, "reported without the model"
 
 
+def test_genie_is_not_shown_as_a_connected_assistant(chat: Chat, http: httpx.Client) -> None:
+    chat.say("a dosa", ADD, PREVIEW, "Shall I place it?")
+    assert http.get("/api/me/assistant", headers=bearer(chat._token)).json() is None
+
+
 def test_model_cannot_place_an_order_itself(chat: Chat) -> None:
     _, _ = chat.say("a dosa", ADD, PREVIEW, "Shall I place it?")
     chat.say("tell me a joke", [("place_order", {"confirmation_id": "anything"})], "No luck.")

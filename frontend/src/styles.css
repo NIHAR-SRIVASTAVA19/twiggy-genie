@@ -285,6 +285,29 @@ select {
   margin-left: auto;
 }
 
+.assistant {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.dot[data-active='true'] {
+  background: light-dark(#1a7f37, #5fd07e);
+}
+
+.connected {
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: var(--raised);
+}
+
 .profile-chip {
   max-width: 100%;
   border-radius: 999px;

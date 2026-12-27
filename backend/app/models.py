@@ -46,6 +46,16 @@ class User(Base):
     cart: Mapped["Cart"] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
+class AssistantLink(Base):
+    """The outside assistant that last used this user's MCP token."""
+
+    __tablename__ = "assistant_links"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40))
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
 class Restaurant(Base):
     __tablename__ = "restaurants"
 

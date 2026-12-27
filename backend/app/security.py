@@ -4,6 +4,7 @@ import time
 from collections import defaultdict, deque
 from datetime import timedelta
 from threading import Lock
+from typing import Any
 
 import jwt
 from argon2 import PasswordHasher
@@ -33,22 +34,33 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     return password_hash is not None
 
 
-def issue_token(user: User, lifetime: timedelta) -> str:
+def issue_token(user: User, lifetime: timedelta, *, for_genie: bool = False) -> str:
     now = utcnow()
-    claims = {"sub": user.id, "ver": user.token_version, "iat": now, "exp": now + lifetime}
+    claims = {"sub": user.id, "ver": user.token_version, "iat": now, "exp": now + lifetime, "genie": for_genie}
     return jwt.encode(claims, get_settings().jwt_secret.get_secret_value(), algorithm=_ALGORITHM)
 
 
-def user_from_token(session: Session, token: str) -> User | None:
-    """The token's owner, or None if it is forged, expired or revoked."""
+def _claims(token: str) -> dict[str, Any] | None:
     try:
-        claims = jwt.decode(
+        return jwt.decode(
             token,
             get_settings().jwt_secret.get_secret_value(),
             algorithms=[_ALGORITHM],
             options={"require": ["sub", "exp"]},
         )
     except jwt.InvalidTokenError:
+        return None
+
+
+def is_genie_token(token: str) -> bool:
+    """Whether Twiggy's own agent is calling, rather than an assistant the user connected."""
+    return bool((_claims(token) or {}).get("genie"))
+
+
+def user_from_token(session: Session, token: str) -> User | None:
+    """The token's owner, or None if it is forged, expired or revoked."""
+    claims = _claims(token)
+    if claims is None:
         return None
     user = session.get(User, claims["sub"])
     return user if user is not None and user.token_version == claims.get("ver") else None
