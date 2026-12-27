@@ -121,8 +121,9 @@ cd ../frontend && npm test && npm run lint
 
 ## Deploy
 
-**Vercel.** Import the repository, set the root directory to `backend`, and add `JWT_SECRET`, `DATABASE_URL`,
-`LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. `backend/vercel.json` does the rest. Use the database's pooled address.
+**Vercel.** Import the repository, keep the root directory at the repository root, and add `JWT_SECRET`,
+`DATABASE_URL`, `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. `vercel.json` deploys two services on one domain: the
+backend answers `/api`, `/mcp` and `/healthz`, and the frontend everything else. Use the database's pooled address.
 
 **Anywhere else.** `Dockerfile` builds one image that serves everything, and `render.yaml` is a Render blueprint for it.
 

@@ -1,7 +1,8 @@
 # Architecture
 
-One process serves the web app, the REST API and the MCP server. All three go through the same domain layer, so a rule
-written once holds everywhere.
+One process serves the REST API, the MCP server and, in a container, the built web app. On Vercel the web app is a
+separate static service on the same domain. Everything goes through the same domain layer, so a rule written once holds
+everywhere.
 
 ```
  Claude, Cursor, Inspector ──── bearer token ───► /mcp ──┐

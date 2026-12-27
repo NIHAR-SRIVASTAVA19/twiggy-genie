@@ -11,9 +11,10 @@ REPO_ROOT = BACKEND.parent
 DEV_SECRET = "dev-only-secret-change-me-in-production"
 
 
-def _bundled(copied: str, original: Path) -> Path:
-    """Vercel ships only the backend folder, so its build copies the dataset and web app in (see vercel.json)."""
-    return BACKEND / copied if (BACKEND / copied).is_dir() else original
+def _dataset() -> Path:
+    """Vercel ships only the backend folder, so its build copies the dataset in (see vercel.json)."""
+    bundled = BACKEND / "bundled_data"
+    return bundled if bundled.is_dir() else REPO_ROOT / "data"
 
 
 class Settings(BaseSettings):
@@ -22,8 +23,8 @@ class Settings(BaseSettings):
     environment: str = "development"
     vercel: str = ""  # Vercel sets VERCEL=1 itself
     database_url: str = f"sqlite:///{(REPO_ROOT / 'twiggy.db').as_posix()}"
-    data_dir: Path = _bundled("bundled_data", REPO_ROOT / "data")
-    static_dir: Path = _bundled("bundled_web", REPO_ROOT / "frontend" / "dist")
+    data_dir: Path = _dataset()
+    static_dir: Path = REPO_ROOT / "frontend" / "dist"
 
     jwt_secret: SecretStr = SecretStr(DEV_SECRET)
     session_hours: int = 24 * 7
