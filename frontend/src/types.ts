@@ -66,11 +66,32 @@ export interface ToolStep {
   ms?: number
 }
 
+export interface DishCard {
+  dish_id: string
+  name: string
+  price: number
+  veg_type: string
+  spice_level: number
+  allergens: string[]
+  rating: number
+  eta_minutes: number
+  restaurant_id: string
+  restaurant_name: string
+}
+
+export interface DishChoices {
+  /** False when nothing matched and these are alternatives. */
+  exact: boolean
+  avoid_allergens: string[]
+  dishes: DishCard[]
+}
+
 export type ChatEvent =
   | { type: 'start'; conversation_id: string }
   | { type: 'token'; text: string }
   | ({ type: 'tool' } & ToolStep)
   | { type: 'cart'; cart: Cart }
+  | { type: 'dishes'; choices: DishChoices }
   | { type: 'preview'; preview: Preview }
   | { type: 'order'; order: Order }
   | { type: 'usage'; input_tokens: number; output_tokens: number }
@@ -79,5 +100,13 @@ export type ChatEvent =
 
 export type ChatItem =
   | { kind: 'user'; id: number; text: string }
-  | { kind: 'genie'; id: number; text: string; steps: ToolStep[]; preview?: Preview; failed?: boolean }
+  | {
+      kind: 'genie'
+      id: number
+      text: string
+      steps: ToolStep[]
+      choices?: DishChoices
+      preview?: Preview
+      failed?: boolean
+    }
   | { kind: 'update'; id: number; text: string }

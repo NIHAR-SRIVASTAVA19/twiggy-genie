@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { api } from '../api'
 import { allergenLabel, DIET_LABELS } from '../labels'
 import { suggestionsFor } from '../suggestions'
 import type { ChatItem, Options, Profile } from '../types'
@@ -6,6 +7,7 @@ import { useGenie } from '../useGenie'
 import { useVoice, voiceSupported } from '../useVoice'
 import { Brand } from './Brand'
 import { ConnectDialog } from './ConnectDialog'
+import { DishCards } from './DishCards'
 import { PreviewCard } from './PreviewCard'
 import { ProfileDialog } from './ProfileDialog'
 import { SidePanel } from './SidePanel'
@@ -48,7 +50,7 @@ export function Workspace({ profile, options, onProfileChange, onLogout }: Props
   const renderItem = (item: ChatItem) => {
     if (item.kind === 'user') return <p className="bubble mine">{item.text}</p>
     if (item.kind === 'update') return <p className="update">{item.text}</p>
-    const { preview } = item
+    const { preview, choices } = item
     return (
       <div className="genie">
         <ToolTrace steps={item.steps} />
@@ -56,6 +58,16 @@ export function Workspace({ profile, options, onProfileChange, onLogout }: Props
           <p className={item.failed ? 'bubble error' : 'bubble'}>{item.text}</p>
         ) : (
           busy && item === items.at(-1) && <p className="bubble thinking">Genie is thinking…</p>
+        )}
+        {choices && (
+          <DishCards
+            choices={choices}
+            cart={genie.cart}
+            busy={busy}
+            onAdd={(dish, replaceCart) =>
+              void genie.editCart(api.addDish(dish.dish_id, replaceCart, choices.avoid_allergens))
+            }
+          />
         )}
         {preview && (
           <PreviewCard
@@ -160,7 +172,7 @@ export function Workspace({ profile, options, onProfileChange, onLogout }: Props
         cart={genie.cart}
         order={genie.order}
         busy={busy}
-        onQuantity={(dishId, quantity) => void genie.setQuantity(dishId, quantity)}
+        onQuantity={(dishId, quantity) => void genie.editCart(api.setQuantity(dishId, quantity))}
         onReview={() => void send('Please preview my order')}
         onCancelOrder={(orderId) => void genie.cancelOrder(orderId)}
       />

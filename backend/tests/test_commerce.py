@@ -107,6 +107,17 @@ def test_injected_descriptions_never_leave_the_database(http: httpx.Client, make
             assert phrase not in pages
 
 
+def test_an_allergy_sent_with_a_dish_is_enforced_and_remembered(http: httpx.Client, make_token: MakeToken) -> None:
+    headers = bearer(make_token())
+    nutty = {"dish_id": "D0003", "avoid_allergens": ["nuts"]}  # Rava Upma contains tree nut
+    refused = http.post("/api/cart/items", json=nutty, headers=headers)
+    assert refused.json()["error"]["code"] == "ALLERGEN_VIOLATION"
+    added = http.post("/api/cart/items", json={**nutty, "dish_id": "D0001"}, headers=headers).json()
+    assert "tree_nut" in added["avoid_allergens"]
+    later = http.post("/api/cart/items", json={"dish_id": "D0003"}, headers=headers)
+    assert later.json()["error"]["code"] == "ALLERGEN_VIOLATION"
+
+
 def test_unknown_restaurant_is_404(http: httpx.Client, make_token: MakeToken) -> None:
     response = http.get("/api/restaurants/R999/menu", headers=bearer(make_token()))
     assert (response.status_code, response.json()["error"]["code"]) == (404, "RESTAURANT_NOT_FOUND")

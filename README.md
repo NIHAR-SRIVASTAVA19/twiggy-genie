@@ -134,6 +134,7 @@ Tables and data are created on first start.
 
 ## Also included
 
+- **Dish cards**: search results appear as cards with price, rating, spice and delivery time, ready to add.
 - **Voice**: speak in English or Hindi and hear the reply, in browsers with speech recognition such as Chrome.
 - **Hindi and Hinglish**: "kuch teekha 250 ke andar" works, and so does "haan kar do" as a yes.
 - **Suggestions by time of day**, and "my usual", taken from your own past orders.

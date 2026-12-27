@@ -51,6 +51,12 @@ export const api = {
   cart: () => json<Cart>('GET', '/cart'),
   setQuantity: (dishId: string, quantity: number) =>
     json<Cart>('POST', '/cart/items', { dish_id: dishId, quantity, mode: 'set' }),
+  addDish: (dishId: string, replaceCart: boolean, avoidAllergens: string[]) =>
+    json<Cart>('POST', '/cart/items', {
+      dish_id: dishId,
+      replace_cart: replaceCart,
+      avoid_allergens: avoidAllergens,
+    }),
   orders: () => json<Order[]>('GET', '/orders'),
   cancelOrder: (orderId: string) => json<Order>('POST', `/orders/${orderId}/cancel`),
 }

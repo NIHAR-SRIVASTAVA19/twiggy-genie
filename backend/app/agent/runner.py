@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.agent import replies
+from app.agent.cards import dish_cards
 from app.agent.llm import ChatModel, Completion, Message, TextDelta
 from app.agent.prompt import build_system_prompt
 from app.agent.toolbox import PLACE_ORDER, Toolbox, ToolResult
@@ -77,7 +78,10 @@ async def _run_tool(
     }
     if not result.ok:
         return
-    if name in ("add_to_cart", "view_cart"):
+    if name == "search_restaurants":
+        if choices := dish_cards(result.data):
+            yield {"type": "dishes", "choices": choices}
+    elif name in ("add_to_cart", "view_cart"):
         yield {"type": "cart", "cart": result.data}
     elif name == "preview_order":
         yield {"type": "preview", "preview": result.data}

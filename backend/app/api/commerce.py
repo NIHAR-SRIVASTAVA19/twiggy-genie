@@ -31,6 +31,7 @@ class CartEdit(BaseModel):
     quantity: int = Field(default=1, ge=0, le=carts.MAX_QUANTITY)
     mode: carts.EditMode = "add"
     replace_cart: bool = False
+    avoid_allergens: Annotated[list[str], Field(max_length=20)] = Field(default_factory=list)
 
 
 class PlaceBody(BaseModel):
@@ -88,7 +89,15 @@ def view_cart(user: UserDep, session: SessionDep) -> CartView:
 
 @router.post("/cart/items")
 def edit_cart(body: CartEdit, user: UserDep, session: SessionDep) -> CartView:
-    return carts.edit_cart(session, user, body.dish_id, body.quantity, mode=body.mode, replace_cart=body.replace_cart)
+    return carts.edit_cart(
+        session,
+        user,
+        body.dish_id,
+        body.quantity,
+        mode=body.mode,
+        replace_cart=body.replace_cart,
+        avoid_allergens=normalise_allergens(body.avoid_allergens),
+    )
 
 
 @router.delete("/cart")

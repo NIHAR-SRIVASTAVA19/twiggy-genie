@@ -96,6 +96,9 @@ export function useGenie(onReply: (text: string) => void) {
             case 'cart':
               setCart(event.cart)
               break
+            case 'dishes':
+              edit((item) => ({ ...item, choices: event.choices }))
+              break
             case 'preview':
               edit((item) => ({ ...item, preview: event.preview }))
               setLiveConfirmation(event.preview.confirmation_id)
@@ -121,12 +124,12 @@ export function useGenie(onReply: (text: string) => void) {
     [onReply, track],
   )
 
-  const setQuantity = useCallback(async (dishId: string, quantity: number) => {
+  const editCart = useCallback(async (edit: Promise<Cart>) => {
     // Any edit makes the preview on screen out of date; the server would refuse it anyway.
     setLiveConfirmation(null)
     setError(null)
     try {
-      setCart(await api.setQuantity(dishId, quantity))
+      setCart(await edit)
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'Could not update the cart.')
     }
@@ -141,5 +144,5 @@ export function useGenie(onReply: (text: string) => void) {
     }
   }, [])
 
-  return { items, cart, order, busy, liveConfirmation, error, send, setQuantity, cancelOrder }
+  return { items, cart, order, busy, liveConfirmation, error, send, editCart, cancelOrder }
 }

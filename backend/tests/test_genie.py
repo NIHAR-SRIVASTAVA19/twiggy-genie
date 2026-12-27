@@ -176,6 +176,18 @@ def test_a_failed_turn_does_not_forget_what_the_user_said(chat: Chat) -> None:
     assert '"also_avoid_from_this_chat": ["peanut"]' in model.systems[0]
 
 
+def test_search_results_reach_the_screen_as_dish_cards(chat: Chat) -> None:
+    found, _ = chat.say("dosa, no peanuts", [("search_restaurants", {"query": "dosa"})], "Which one?")
+    choices = of(found, "dishes")[0]["choices"]
+    assert choices["exact"] and choices["avoid_allergens"] == ["peanut"]
+    assert 1 < len(choices["dishes"]) <= 6 and len({d["restaurant_id"] for d in choices["dishes"]}) > 1
+    assert all("peanut" not in d["allergens"] and d["price"] and d["restaurant_name"] for d in choices["dishes"])
+    other, _ = chat.say("tea", [("search_restaurants", {"query": "tea"})], "No tea.")
+    assert of(other, "dishes")[0]["choices"]["exact"] is False
+    nothing, _ = chat.say("under 20", [("search_restaurants", {"max_price": 20})], "Nothing.")
+    assert not of(nothing, "dishes")
+
+
 def test_usual_comes_from_this_users_past_orders(chat: Chat) -> None:
     chat.say("a dosa", ADD, PREVIEW, "Shall I place it?")
     chat.say("yes", "Placed")
