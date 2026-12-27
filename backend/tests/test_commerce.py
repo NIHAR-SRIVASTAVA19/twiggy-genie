@@ -76,6 +76,21 @@ def test_impossible_request_explains_itself_and_offers_alternatives(http: httpx.
     assert offered and all("shellfish" not in d["allergens"] for d in offered)
 
 
+@pytest.mark.parametrize("query", ["tea", "ginger tea", "CSB"])
+def test_a_thing_twiggy_does_not_sell_is_named_as_such(http: httpx.Client, make_token: MakeToken, query: str) -> None:
+    note = search(http, make_token("veg", city="Delhi"), query=query)["note"]
+    assert f"no dish, restaurant or cuisine matching '{query}' in Delhi" in note
+    known = search(http, make_token("nonveg", ["shellfish"], "Chennai"), query="prawn curry")["note"]
+    assert "no dish, restaurant" not in known, "prawn curry is sold, just not to this user"
+
+
+def test_a_price_below_the_whole_menu_reports_the_cheapest_dish(http: httpx.Client, make_token: MakeToken) -> None:
+    token = make_token("veg", city="Delhi")
+    cheapest = search(http, token, sort_by="price")["restaurants"][0]["dishes"][0]["price"]
+    assert f"cheapest dish this user can have in Delhi is ₹{cheapest}" in search(http, token, max_price=20)["note"]
+    assert "cheapest" not in search(http, token, query="tea", max_price=cheapest)["note"]
+
+
 def test_closed_restaurants_are_hidden_unless_asked_for(http: httpx.Client, make_token: MakeToken) -> None:
     token = make_token()
     assert search(http, token, query="Spice Junction 13")["restaurants"] == []
@@ -104,14 +119,19 @@ def test_menu_flags_what_the_user_cannot_have(http: httpx.Client, make_token: Ma
         assert dish["orderable"] is safe and bool(dish["blocked_because"]) is not safe
 
 
-def test_order_events_stream_sends_status(http: httpx.Client, make_token: MakeToken) -> None:
+def test_order_events_stream_sends_status_and_ends_so_browsers_reconnect(
+    http: httpx.Client, make_token: MakeToken, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.api.commerce.STREAM_SECONDS", 0)
     token = make_token(budget=2000)
     dish = find_dish(lambda d, r: r.id == "R001")
     http.post("/api/cart/items", json={"dish_id": dish.id}, headers=bearer(token))
     confirmation = http.post("/api/orders/preview", headers=bearer(token)).json()["confirmation_id"]
     placed = http.post("/api/orders", json={"confirmation_id": confirmation}, headers=bearer(token))
     order_id = placed.json()["order"]["order_id"]
-    with http.stream("GET", f"/api/orders/{order_id}/events", headers=bearer(token)) as stream:
-        first = next(line for line in stream.iter_lines() if line)
-    assert first.startswith("data: ") and '"status":"PLACED"' in first
+    for _ in range(2):  # the second connection is the browser coming back
+        retry, status = (
+            e for e in http.get(f"/api/orders/{order_id}/events", headers=bearer(token)).text.split("\n\n") if e
+        )
+        assert retry.startswith("retry: ") and status.startswith("data: ") and '"status":"PLACED"' in status
     assert http.get(f"/api/orders/{order_id}/events", headers=bearer(make_token())).status_code == 404

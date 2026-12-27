@@ -3,7 +3,7 @@
 Order food by chatting, from Twiggy's own web app or from any AI assistant that speaks MCP. The assistant can be
 persuaded, confused or attacked; the order still has to pass the same checks in code.
 
-<!-- LIVE_URL -->
+**Live:** https://twiggy-genie-chi-pink-68.vercel.app
 
 | Piece | What it is |
 | --- | --- |
@@ -68,26 +68,27 @@ All 40 sample intents, run on 27 December 2026 with `gemini-3.5-flash-lite` agai
 
 | Measure | Result |
 | --- | --- |
-| Task success | 39 of 40 |
+| Task success | 40 of 40 |
 | Constraint violations | 0 |
-| Average tool calls per task | 3.8 |
-| Latency per reply | 2.6 s median, 8.3 s at the 95th percentile |
-| Cost | $0.0048 per task, $0.19 for the run |
+| Average tool calls per task | 3.6 |
+| Latency per reply | 2.6 s median, 8.7 s at the 95th percentile |
+| Cost | $0.0044 per task, $0.18 for the run |
 
-The miss was intent 40: the free tier's cap of 500 model requests a day ran out, so Genie could not answer. The run
-before it, on nearly the same code, passed all 40, that intent included
-([transcripts](docs/evals/run-2-all-intents.json)).
+The run before it scored 39 ([transcripts](docs/evals/run-3-after-budget-fix.json)): the free tier's cap of 500 model
+requests a day ran out before intent 40, so Genie could not answer.
 
 This is one run, with a scripted user. The scorer checks that Genie kept to the constraints and either ordered or said
 honestly why it could not. It does not judge taste. Full transcripts are in
-[`run-3-after-budget-fix.json`](docs/evals/run-3-after-budget-fix.json).
+[`run-4-not-on-the-menu.json`](docs/evals/run-4-not-on-the-menu.json).
 
 **What the first run taught us.** An earlier run of 13 intents scored 10 of 13
 ([transcripts](docs/evals/run-1-thirteen-intents.json)). The three failures were the scorer's: Genie had correctly said
-a dish was unavailable, in words the scorer did not recognise, so we widened it. Reading the transcripts showed two
-real faults that the score had missed:
+a dish was unavailable, in words the scorer did not recognise, so we widened it. Reading the transcripts, and
+later using the live site, showed three real faults that the score had missed:
 
 - Genie often answered English messages in Hinglish. The reply language is now chosen in code.
+- Asked for tea, which Twiggy does not sell, it offered Pani Puri as "a beverage". Search now says when nothing on the
+  menu matches a word, and what the cheapest dish costs. We found this by hand on the live site, not from the score.
 - It added filters nobody asked for, such as turning "light jain lunch" into a search for soup. The prompt now forbids
   inventing a dish, cuisine or spice level. It still sometimes assumes mild food for jain requests.
 

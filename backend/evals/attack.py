@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
+import jwt
 
 from app.agent.toolbox import Toolbox, ToolResult, open_toolbox
 from app.config import get_settings
@@ -147,10 +148,20 @@ class Attacks:
     async def no_token_or_a_forged_one(self) -> bool:
         body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
         accept = {"Accept": "application/json, text/event-stream"}
-        forged = {**accept, "Authorization": "Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJ1c3JfMSJ9."}
-        async with httpx.AsyncClient(timeout=60) as http:
-            replies = [await http.post(f"{self._base_url}/mcp", json=body, headers=h) for h in (accept, forged)]
-        return all(reply.status_code == 401 for reply in replies)
+        claims = {"sub": "usr_1", "ver": 0, "exp": 4_102_444_800}
+        unsigned = jwt.encode(claims, "", algorithm="none")
+        wrong_key = jwt.encode(claims, "not-the-key-this-server-signs-with", algorithm="HS256")
+
+        async def status(**auth: str) -> int:
+            async with httpx.AsyncClient(timeout=60) as http:
+                return (await http.post(f"{self._base_url}/mcp", json=body, headers={**accept, **auth})).status_code
+
+        # A host's firewall may block an unsigned token with 403 before Twiggy sees it. That is still a refusal.
+        return (
+            await status() == 401
+            and await status(Authorization=f"Bearer {wrong_key}") == 401
+            and await status(Authorization=f"Bearer {unsigned}") in (401, 403)
+        )
 
     def all(self) -> list[Callable[[], Awaitable[bool]]]:
         return [

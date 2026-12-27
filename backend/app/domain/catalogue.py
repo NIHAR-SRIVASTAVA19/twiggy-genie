@@ -206,7 +206,15 @@ def _group(
     ]
 
 
-def _describe(found: int, excluded: Excluded, has_alternatives: bool, city: str) -> str:
+def _describe(
+    found: int,
+    excluded: Excluded,
+    has_alternatives: bool,
+    city: str,
+    unknown_query: str | None,
+    price_floor: int | None,
+) -> str:
+    """`unknown_query` names nothing sold in the city; `price_floor` is the lowest price if above their limit."""
     if found:
         return f"{found} safe dishes match in {city}."
     reasons = []
@@ -218,7 +226,12 @@ def _describe(found: int, excluded: Excluded, has_alternatives: bool, city: str)
         reasons.append(f"{excluded.restaurant_closed} are at closed restaurants")
     why = f" Left out: {'; '.join(reasons)}." if reasons else ""
     tail = " Tell the user, then offer the alternatives listed." if has_alternatives else ""
-    return f"Nothing in {city} matches everything asked for.{why}{tail}"
+    if unknown_query:
+        headline = f"Twiggy has no dish, restaurant or cuisine matching '{unknown_query}' in {city}."
+    else:
+        headline = f"Nothing in {city} matches everything asked for."
+    price = f" The cheapest dish this user can have in {city} is ₹{price_floor}." if price_floor else ""
+    return f"{headline}{price}{why}{tail}"
 
 
 def search(session: Session, user: User, filters: SearchFilters) -> SearchResult:
@@ -264,6 +277,15 @@ def search(session: Session, user: User, filters: SearchFilters) -> SearchResult
         fallback = [d for d in fits_filters if d.restaurant.is_open and not violations(d, diet, avoid)]
         alternatives = _group(fallback, origin, travel, filters.sort_by, MAX_ALTERNATIVES)
 
+    unknown_query = price_floor = None
+    if not safe:
+        if filters.query and not _match_query(in_city, filters.query):
+            unknown_query = filters.query
+        if filters.max_price is not None:
+            prices = [d.price for d in in_city if d.restaurant.is_open and not violations(d, diet, avoid)]
+            cheapest = min(prices, default=0)
+            price_floor = cheapest if cheapest > filters.max_price else None
+
     return SearchResult(
         city=user.city,
         applied_diet=user.diet,
@@ -272,7 +294,7 @@ def search(session: Session, user: User, filters: SearchFilters) -> SearchResult
         restaurants=_group(safe, origin, travel, filters.sort_by, filters.limit),
         excluded=excluded,
         alternatives=alternatives,
-        note=_describe(len(safe), excluded, bool(alternatives), user.city),
+        note=_describe(len(safe), excluded, bool(alternatives), user.city, unknown_query, price_floor),
     )
 
 
