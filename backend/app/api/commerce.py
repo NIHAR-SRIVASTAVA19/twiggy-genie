@@ -22,7 +22,7 @@ from app.security import user_from_token
 
 router = APIRouter(prefix="/api")
 FINAL = (OrderStatus.DELIVERED, OrderStatus.CANCELLED)
-# Vercel silently stalls a response after about 60 seconds. Ending sooner makes browsers reconnect and carry on.
+# On Vercel, long responses have gone silent after about 60 seconds. Ending sooner makes browsers reconnect.
 STREAM_SECONDS = 45
 
 
@@ -137,6 +137,7 @@ async def order_events(order_id: str, token: TokenDep) -> StreamingResponse:
     """Server-sent events: one message per status change until the order is delivered or cancelled.
 
     A stream ends after `STREAM_SECONDS`. EventSource reconnects by itself, and each stream opens with the status.
+    Pings in between let the web app notice a connection that stalled without closing.
     """
     # Resolved before streaming starts so a bad token or id is a normal 401 or 404.
     order = await run_in_threadpool(_load_order, token, order_id)
@@ -151,7 +152,7 @@ async def order_events(order_id: str, token: TokenDep) -> StreamingResponse:
                 last = view.status
                 yield f"data: {view.model_dump_json()}\n\n"
             else:
-                yield ": keep-alive\n\n"
+                yield "event: ping\ndata: {}\n\n"
             if view.status in FINAL or time.monotonic() >= ends_at:
                 return
             await asyncio.sleep(2)

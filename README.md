@@ -79,7 +79,9 @@ requests a day ran out before intent 40, so Genie could not answer.
 
 This is one run, with a scripted user. The scorer checks that Genie kept to the constraints and either ordered or said
 honestly why it could not. It does not judge taste. Full transcripts are in
-[`run-4-not-on-the-menu.json`](docs/evals/run-4-not-on-the-menu.json).
+[`run-4-not-on-the-menu.json`](docs/evals/run-4-not-on-the-menu.json). After it we changed one prompt rule, to
+search for any restaurant the user names, and reran the 13 distinct intents: all passed
+([transcripts](docs/evals/run-5-after-restaurant-rule.json)).
 
 **What the first run taught us.** An earlier run of 13 intents scored 10 of 13
 ([transcripts](docs/evals/run-1-thirteen-intents.json)). The three failures were the scorer's: Genie had correctly said
@@ -135,7 +137,7 @@ Tables and data are created on first start.
 - **Voice**: speak in English or Hindi and hear the reply, in browsers with speech recognition such as Chrome.
 - **Hindi and Hinglish**: "kuch teekha 250 ke andar" works, and so does "haan kar do" as a yes.
 - **Suggestions by time of day**, and "my usual", taken from your own past orders.
-- **Live tracking**: each status change is pushed into the chat.
+- **Live tracking**: each status change is pushed into the chat, and the web app reconnects if the stream goes quiet.
 
 ## Known limits
 

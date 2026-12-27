@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, streamChat } from './api'
+import { FINAL, followOrder } from './orderStream'
 import type { Cart, ChatItem, Order, OrderStatus } from './types'
-
-const FINAL: OrderStatus[] = ['DELIVERED', 'CANCELLED']
 
 const UPDATE_TEXT: Partial<Record<OrderStatus, (order: Order) => string>> = {
   ACCEPTED: (o) => `${o.restaurant_name} accepted your order.`,
@@ -24,26 +23,23 @@ export function useGenie(onReply: (text: string) => void) {
 
   const nextId = useRef(0)
   const conversationId = useRef<string | null>(null)
-  const tracking = useRef<{ orderId: string; source: EventSource } | null>(null)
+  const tracking = useRef<{ orderId: string; stop: () => void } | null>(null)
 
   const track = useCallback((placed: Order) => {
     setOrder(placed)
     if (FINAL.includes(placed.status) || tracking.current?.orderId === placed.order_id) return
-    tracking.current?.source.close()
-    const source = new EventSource(`/api/orders/${placed.order_id}/events`)
-    tracking.current = { orderId: placed.order_id, source }
-    // The first message repeats the status already on screen.
+    tracking.current?.stop()
+    // Every connection opens by repeating the status already on screen.
     let shown: OrderStatus = placed.status
-    source.onmessage = (event: MessageEvent<string>) => {
-      const latest = JSON.parse(event.data) as Order
+    const stop = followOrder(placed.order_id, (latest) => {
       setOrder(latest)
       const text = UPDATE_TEXT[latest.status]?.(latest)
       if (latest.status !== shown && text) {
         setItems((all) => [...all, { kind: 'update', id: nextId.current++, text }])
       }
       shown = latest.status
-      if (FINAL.includes(latest.status)) source.close()
-    }
+    })
+    tracking.current = { orderId: placed.order_id, stop }
   }, [])
 
   useEffect(() => {
@@ -56,7 +52,7 @@ export function useGenie(onReply: (text: string) => void) {
       () => setError('Could not load your orders.'),
     )
     return () => {
-      tracking.current?.source.close()
+      tracking.current?.stop()
       tracking.current = null
     }
   }, [track])
